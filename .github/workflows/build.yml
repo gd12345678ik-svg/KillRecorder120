@@ -19,26 +19,7 @@ jobs:
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
           mkdir -p build/gen build/obj build/apk app/src/main/res
-          python3 -c '
-          raw = """<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com" package="com.recorder.fps120" android:versionCode="1" android:versionName="1.0">
-            <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
-            <uses-permission A_NAME="android.permission.SYSTEM_ALERT_WINDOW" />
-            <uses-permission A_NAME="android.permission.FOREGROUND_SERVICE" />
-            <uses-permission A_NAME="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-            <uses-permission A_NAME="android.permission.RECORD_AUDIO" />
-            <application android:label="Запись экрана в 120 фпс">
-              <activity A_NAME=".MainActivity" android:exported="true">
-                <intent-filter>
-                  <action A_NAME="android.intent.action.MAIN" />
-                  <category A_NAME="android.intent.category.LAUNCHER" />
-                </intent-filter>
-              </activity>
-              <service A_NAME=".FloatingRecordService" android:exported="false" android:foregroundServiceType="mediaProjection" />
-            </application>
-          </manifest>"""
-          open("app/src/main/AndroidManifest.xml", "w").write(raw.replace("A_NAME", "android" + ":name"))
-          '
+          python3 -c 'import urllib.parse; open("app/src/main/AndroidManifest.xml","w").write(urllib.parse.unquote("%3C%3Fxml%20version%3D%221.0%22%20encoding%3D%22utf-8%22%3F%3E%0A%3Cmanifest%20xmlns%3Aandroid%3D%22http%3A%2F%https://android.com%2Fapk%2Fres%2Fandroid%22%20package%3D%22com.recorder.fps120%22%20android%3AversionCode%3D%221%22%20android%3AversionName%3D%221.0%22%3E%0A%20%20%3Cuses-sdk%20android%3AminSdkVersion%3D%2229%22%20android%3AtargetSdkVersion%3D%2234%22%20%2F%3E%0A%20%20%3Cuses-permission%20android%3Aname%3D%22android.permission.SYSTEM_ALERT_WINDOW%22%20%2F%3E%0A%20%20%3Cuses-permission%20android%3Aname%3D%22android.permission.FOREGROUND_SERVICE%22%20%2F%3E%0A%20%20%3Cuses-permission%20android%3Aname%3D%22android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION%22%20%2F%3E%0A%20%20%3Cuses-permission%20android%3Aname%3D%22android.permission.RECORD_AUDIO%22%20%2F%3E%0A%20%20%3Capplication%20android%3Alabel%3D%22%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D1%8D%D0%BA%D1%80%D0%B0%D0%BD%D0%B0%20%D0%B2%20120%20%D1%84%D0%BF%D1%81%22%3E%0A%20%20%20%20%3Cactivity%20android%3Aname%3D%22.MainActivity%22%20android%3Aexported%3D%22true%22%3E%0A%20%20%20%20%20%20%3Cintent-filter%3E%0A%20%20%20%20%20%20%20%20%3Caction%20android%3Aname%3D%22android.intent.action.MAIN%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccategory%20android%3Aname%3D%22android.intent.category.LAUNCHER%22%20%2F%3E%0A%20%20%20%20%20%20%3C%2Fintent-filter%3E%0A%20%20%20%20%3C%2Factivity%3E%0A%20%20%20%20%3Cservice%20android%3Aname%3D%22.FloatingRecordService%22%20android%3Aexported%3D%22false%22%20android%3AforegroundServiceType%3D%22mediaProjection%22%20%2F%3E%0A%20%20%3C%2Fapplication%3E%0A%3C%2Fmanifest%3E"))'
           $BUILD_TOOLS/aapt2 link -o build/res.apk --manifest app/src/main/AndroidManifest.xml -I $PLATFORM/android.jar --java build/gen --auto-add-overlay
           javac -source 1.8 -target 1.8 -bootclasspath $PLATFORM/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
           $BUILD_TOOLS/d8 --lib $PLATFORM/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
