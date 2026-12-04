@@ -37,7 +37,7 @@ jobs:
               <service A_NAME=".FloatingRecordService" android:exported="false" android:foregroundServiceType="mediaProjection" />
             </application>
           </manifest>"""
-          open("app/src/main/AndroidManifest.xml", "w").write(raw.replace("A_NAME", "android:name"))
+          open("app/src/main/AndroidManifest.xml", "w").write(raw.replace("A_NAME", "android" + ":name"))
           '
           $BUILD_TOOLS/aapt2 link -o build/res.apk --manifest app/src/main/AndroidManifest.xml -I $PLATFORM/android.jar --java build/gen --auto-add-overlay
           javac -source 1.8 -target 1.8 -bootclasspath $PLATFORM/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
