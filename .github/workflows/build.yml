@@ -18,7 +18,26 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           PL=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
           mkdir -p build/gen build/obj build/apk app/src/main/res
-          sed -i 's/name="/android:name="/g; s/android:android:name="/android:name="/g' app/src/main/AndroidManifest.xml
+          {
+            echo '<?xml version="1.0" encoding="utf-8"?>'
+            echo '<manifest xmlns:android="http://android.com"'
+            echo '    package="com.recorder.fps120">'
+            echo '    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />'
+            echo '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'
+            echo '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />'
+            echo '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />'
+            echo '    <uses-permission android:name="android.permission.RECORD_AUDIO" />'
+            echo '    <application android:label="Rec 120 FPS">'
+            echo '        <activity android:name=".MainActivity" android:exported="true">'
+            echo '            <intent-filter>'
+            echo '                <action android:name="android.intent.action.MAIN" />'
+            echo '                <category android:name="android.intent.category.LAUNCHER" />'
+            echo '            </intent-filter>'
+            echo '        </activity>'
+            echo '        <service android:name=".FloatingRecordService" android:exported="false" android:foregroundServiceType="mediaProjection" />'
+            echo '    </application>'
+            echo '</manifest>'
+          } > app/src/main/AndroidManifest.xml
           $BT/aapt2 link -o build/res.apk --manifest app/src/main/AndroidManifest.xml -I $PL/android.jar --java build/gen --auto-add-overlay
           javac -source 1.8 -target 1.8 -bootclasspath $PL/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
           $BT/d8 --lib $PL/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
