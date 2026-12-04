@@ -18,31 +18,7 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           PL=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
           mkdir -p build/gen build/obj build/apk app/src/main/res
-          python3 -c '
-          c = chr(58)
-          u = "http" + c + "https://android.com"
-          a = "android" + c
-          lines = [
-              "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
-              f"<manifest xmlns{c}android=\"{u}\" package=\"com.recorder.fps120\">",
-              f"  <uses-sdk {a}minSdkVersion=\"29\" {a}targetSdkVersion=\"34\" />",
-              f"  <uses-permission {a}name=\"android.permission.SYSTEM_ALERT_WINDOW\" />",
-              f"  <uses-permission {a}name=\"android.permission.FOREGROUND_SERVICE\" />",
-              f"  <uses-permission {a}name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION\" />",
-              f"  <uses-permission {a}name=\"android.permission.RECORD_AUDIO\" />",
-              f"  <application {a}label=\"Rec 120 FPS\">",
-              f"    <activity {a}name=\".MainActivity\" {a}exported=\"true\">",
-              "      <intent-filter>",
-              f"        <action {a}name=\"android.intent.action.MAIN\" />",
-              f"        <category {a}name=\"android.intent.category.LAUNCHER\" />",
-              "      </intent-filter>",
-              "    </activity>",
-              f"    <service {a}name=\".FloatingRecordService\" {a}exported=\"false\" {a}foregroundServiceType=\"mediaProjection\" />",
-              "  </application>",
-              "</manifest>"
-          ]
-          open("app/src/main/AndroidManifest.xml", "w").write("\n".join(lines))
-          '
+          python3 -c 'import pathlib; c=chr(58); a="android"+c; u="http"+c+"https://android.com"; pathlib.Path("app/src/main/AndroidManifest.xml").write_text(f"<manifest xmlns{c}android=\"{u}\" package=\"com.recorder.fps120\"><uses-sdk {a}minSdkVersion=\"29\" {a}targetSdkVersion=\"34\"/><uses-permission {a}name=\"android.permission.SYSTEM_ALERT_WINDOW\"/><uses-permission {a}name=\"android.permission.FOREGROUND_SERVICE\"/><uses-permission {a}name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION\"/><uses-permission {a}name=\"android.permission.RECORD_AUDIO\"/><application {a}label=\"Rec 120 FPS\"><activity {a}name=\".MainActivity\" {a}exported=\"true\"><intent-filter><action {a}name=\"android.intent.action.MAIN\"/><category {a}name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity><service {a}name=\".FloatingRecordService\" {a}exported=\"false\" {a}foregroundServiceType=\"mediaProjection\"/></application></manifest>")'
           $BT/aapt2 link -o build/res.apk --manifest app/src/main/AndroidManifest.xml -I $PL/android.jar --java build/gen --auto-add-overlay
           javac -source 1.8 -target 1.8 -bootclasspath $PL/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
           $BT/d8 --lib $PL/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
