@@ -1,5 +1,80 @@
+package com.recorder.fps120;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.*;
+import android.media.*;
+import android.media.projection.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.util.DisplayMetrics;
+import android.view.*;
+import android.widget.*;
+import java.nio.ByteBuffer;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class FloatingRecordService extends Service {
+    private WindowManager wm;
+    private TextView btn;
+    private WindowManager.LayoutParams lp;
+    private MediaProjection mp;
+    private VirtualDisplay vd;
+    private boolean rec = false, muxed = false;
+    private MediaCodec vEnc, aEnc;
+    private AudioRecord aRec;
+    private MediaMuxer mux;
+    private int vTrack = -1, aTrack = -1;
+    private final Object lock = new Object();
+    private Uri uri;
+    private ParcelFileDescriptor pfd;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("rec120", "120FPS", NotificationManager.IMPORTANCE_LOW));
+            Notification n = new Notification.Builder(this, "rec120").setContentTitle("120 FPS").setSmallIcon(android.R.drawable.ic_btn_speak_now).build();
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            else startForeground(1, n);
+        }
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        btn = new TextView(this);
+        btn.setText("REC"); btn.setTextColor(Color.WHITE); btn.setTextSize(12); btn.setGravity(Gravity.CENTER);
+        setStyle(false);
+        int s = (int) (48 * getResources().getDisplayMetrics().density);
+        lp = new WindowManager.LayoutParams(s, s, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START; lp.x = 30; lp.y = 450;
+        btn.setOnTouchListener(new View.OnTouchListener() {
+            int ix, iy; float tx, ty; boolean clk;
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { ix = lp.x; iy = lp.y; tx = e.getRawX(); ty = e.getRawY(); clk = true; }
+                else if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    int dx = (int) (e.getRawX() - tx), dy = (int) (e.getRawY() - ty);
+                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clk = false;
+                    lp.x = ix + dx; lp.y = iy + dy; wm.updateViewLayout(btn, lp);
+                } else if (e.getAction() == MotionEvent.ACTION_UP && clk) { if (!rec) startRec(); else stopRec(); }
+                return true;
+            }
+        });
+        wm.addView(btn, lp);
+    }
+
+    @Override
+    public int onStartCommand(Intent i, int f, int id) {
+        if (i != null && i.hasExtra("DATA")) {
+            if (mp != null) { try { mp.stop(); } catch (Exception ignored) {} }
+            mp = ((MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE)).getMediaProjection(i.getIntExtra("RESULT_CODE", -1), i.getParcelableExtra("DATA"));
+            if (mp != null) mp.registerCallback(new MediaProjection.Callback() { public void onStop() { if (rec) stopRec(); } }, new Handler(Looper.getMainLooper()));
+        }
+        return START_STICKY;
+    }
     private void startRec() {
-        if (mp == null) { Toast.makeText(this, "Перезапусти через приложение", Toast.LENGTH_SHORT).show(); return; }
+        if (mp == null) return;
         try {
             DisplayMetrics m = new DisplayMetrics(); wm.getDefaultDisplay().getRealMetrics(m);
             int w = (m.widthPixels / 16) * 16, h = (m.heightPixels / 16) * 16;
@@ -11,14 +86,12 @@
             pfd = getContentResolver().openFileDescriptor(uri, "w");
             mux = new MediaMuxer(pfd.getFileDescriptor(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             vTrack = -1; aTrack = -1; muxed = false;
-
             MediaFormat vf = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
             vf.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             vf.setInteger(MediaFormat.KEY_BIT_RATE, 20000000); vf.setInteger(MediaFormat.KEY_FRAME_RATE, 120); vf.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
             vEnc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
             vEnc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             Surface sf = vEnc.createInputSurface(); vEnc.start();
-
             if (Build.VERSION.SDK_INT >= 29) {
                 try {
                     MediaFormat af = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 48000, 2);
@@ -47,19 +120,10 @@
         while (rec) {
             try {
                 int idx = vEnc.dequeueOutputBuffer(info, 10000);
-                if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    synchronized (lock) { vTrack = mux.addTrack(vEnc.getOutputFormat()); if (aRec == null || aTrack != -1) { mux.start(); muxed = true; } }
-                } else if (idx >= 0) {
+                if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { synchronized (lock) { vTrack = mux.addTrack(vEnc.getOutputFormat()); if (aRec == null || aTrack != -1) { mux.start(); muxed = true; } } }
+                else if (idx >= 0) {
                     ByteBuffer b = vEnc.getOutputBuffer(idx);
-                    if (b != null && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                        synchronized (lock) {
-                            if (muxed && info.size > 0) {
-                                b.position(info.offset); b.limit(info.offset + info.size);
-                                info.presentationTimeUs = Math.max(0, (System.nanoTime() / 1000L) - startUs);
-                                mux.writeSampleData(vTrack, b, info);
-                            }
-                        }
-                    }
+                    if (b != null && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) { synchronized (lock) { if (muxed && info.size > 0) { b.position(info.offset); b.limit(info.offset + info.size); info.presentationTimeUs = Math.max(0, (System.nanoTime() / 1000L) - startUs); mux.writeSampleData(vTrack, b, info); } } }
                     vEnc.releaseOutputBuffer(idx, false);
                 }
             } catch (Exception ignored) {}
@@ -71,24 +135,12 @@
         while (rec) {
             try {
                 int r = aRec.read(pcm, 0, pcm.length);
-                if (r > 0) {
-                    int in = aEnc.dequeueInputBuffer(10000);
-                    if (in >= 0) { ByteBuffer b = aEnc.getInputBuffer(in); if (b != null) { b.clear(); b.put(pcm, 0, r); aEnc.queueInputBuffer(in, 0, r, Math.max(0, (System.nanoTime() / 1000L) - startUs), 0); } }
-                }
+                if (r > 0) { int in = aEnc.dequeueInputBuffer(10000); if (in >= 0) { ByteBuffer b = aEnc.getInputBuffer(in); if (b != null) { b.clear(); b.put(pcm, 0, r); aEnc.queueInputBuffer(in, 0, r, Math.max(0, (System.nanoTime() / 1000L) - startUs), 0); } } }
                 int out = aEnc.dequeueOutputBuffer(info, 0);
-                if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    synchronized (lock) { aTrack = mux.addTrack(aEnc.getOutputFormat()); if (vTrack != -1 && !muxed) { mux.start(); muxed = true; } }
-                } else if (out >= 0) {
+                if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { synchronized (lock) { aTrack = mux.addTrack(aEnc.getOutputFormat()); if (vTrack != -1 && !muxed) { mux.start(); muxed = true; } } }
+                else if (out >= 0) {
                     ByteBuffer b = aEnc.getOutputBuffer(out);
-                    if (b != null && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                        synchronized (lock) {
-                            if (muxed && info.size > 0) {
-                                b.position(info.offset); b.limit(info.offset + info.size);
-                                info.presentationTimeUs = Math.max(0, (System.nanoTime() / 1000L) - startUs);
-                                mux.writeSampleData(aTrack, b, info);
-                            }
-                        }
-                    }
+                    if (b != null && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) { synchronized (lock) { if (muxed && info.size > 0) { b.position(info.offset); b.limit(info.offset + info.size); info.presentationTimeUs = Math.max(0, (System.nanoTime() / 1000L) - startUs); mux.writeSampleData(aTrack, b, info); } } }
                     aEnc.releaseOutputBuffer(out, false);
                 }
             } catch (Exception ignored) {}
