@@ -19,7 +19,7 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           mkdir -p build/gen build/obj build/apk app/src/main/res
           aapt package -f -m -J build/gen -S app/src/main/res -M app/src/main/AndroidManifest.xml -I $ANDROID_HOME/platforms/android-34/android.jar
-          javac -source 1.8 -target 1.8 -bootclasspath $ANDROID_HOME/platforms/android-34/android.jar -d build/obj $(find build/gen app/src/main/java -name "*.java")
+          javac -source 1.8 -target 1.8 -bootclasspath $ANDROID_HOME/platforms/android-34/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
           $ANDROID_HOME/build-tools/34.0.0/d8 --lib $ANDROID_HOME/platforms/android-34/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
           aapt package -f -M app/src/main/AndroidManifest.xml -S app/src/main/res -I $ANDROID_HOME/platforms/android-34/android.jar -F build/unaligned.apk build/apk
           $ANDROID_HOME/build-tools/34.0.0/zipalign -f 4 build/unaligned.apk build/aligned.apk
