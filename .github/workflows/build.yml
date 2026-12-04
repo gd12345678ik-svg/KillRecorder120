@@ -1,0 +1,31 @@
+name: Build 120FPS Recorder APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build APK
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          mkdir -p build/gen build/obj build/apk app/src/main/res
+          aapt package -f -m -J build/gen -S app/src/main/res -M app/src/main/AndroidManifest.xml -I $ANDROID_HOME/platforms/android-34/android.jar
+          javac -source 1.8 -target 1.8 -bootclasspath $ANDROID_HOME/platforms/android-34/android.jar -d build/obj $(find build/gen app/src/main/java -name "*.java")
+          $ANDROID_HOME/build-tools/34.0.0/d8 --lib $ANDROID_HOME/platforms/android-34/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
+          aapt package -f -M app/src/main/AndroidManifest.xml -S app/src/main/res -I $ANDROID_HOME/platforms/android-34/android.jar -F build/unaligned.apk build/apk
+          $ANDROID_HOME/build-tools/34.0.0/zipalign -f 4 build/unaligned.apk build/aligned.apk
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks debug.keystore --ks-pass pass:android --out KillRecorder120.apk build/aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KillRecorder120-APK
+          path: KillRecorder120.apk
