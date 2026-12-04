@@ -19,11 +19,11 @@ jobs:
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           PLATFORM=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)
           mkdir -p build/gen build/obj build/apk app/src/main/res
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://android.com" package="com.recorder.fps120" android:versionCode="1" android:versionName="1.0">\n<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>\n<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>\n<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n<application android:allowBackup="true" android:label="Запись экрана в 120 фпс" android:theme="@android:style/Theme.Material.NoActionBar">\n<activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">\n<intent-filter>\n<action android:name="android.intent.action.MAIN"/>\n<category android:name="android.intent.category.LAUNCHER"/>\n</intent-filter>\n</activity>\n<service android:name=".FloatingRecordService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection"/>\n</application>\n</manifest>\n' > app/src/main/AndroidManifest.xml
-          $BUILD_TOOLS/aapt package -f -m -J build/gen -S app/src/main/res -M app/src/main/AndroidManifest.xml -I $PLATFORM/android.jar
+          $BUILD_TOOLS/aapt2 link -o build/res.apk --manifest app/src/main/AndroidManifest.xml -I $PLATFORM/android.jar --java build/gen --auto-add-overlay
           javac -source 1.8 -target 1.8 -bootclasspath $PLATFORM/android.jar -d build/obj app/src/main/java/com/recorder/fps120/*.java
           $BUILD_TOOLS/d8 --lib $PLATFORM/android.jar --output build/apk build/obj/com/recorder/fps120/*.class
-          $BUILD_TOOLS/aapt package -f -M app/src/main/AndroidManifest.xml -S app/src/main/res -I $PLATFORM/android.jar -F build/unaligned.apk build/apk
+          cp build/res.apk build/unaligned.apk
+          zip -j build/unaligned.apk build/apk/classes.dex
           $BUILD_TOOLS/zipalign -f 4 build/unaligned.apk build/aligned.apk
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out KillRecorder120.apk build/aligned.apk
